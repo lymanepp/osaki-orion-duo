@@ -133,3 +133,8 @@ script completed a full chair power off/on cycle after reboot. The `find`, `chec
 | `Osaki-Orion-Duo-4D-Technical-Reference.md` | Full investigation notes |
 
 Vendor software is not included. This project is not affiliated with Osaki or DNAKE.
+
+## License
+
+MIT, see [LICENSE](LICENSE). `special_init.sh.orig` is a copy of the manufacturer's boot
+script, kept for reference, and is not covered by it.
