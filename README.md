@@ -102,6 +102,69 @@ Things learned while setting this up:
 - Do Not Disturb also silences urgent announcements on those Echos.
 - The reported profile is the one selected on the chair, not who is sitting in it.
 
+## Optional: block the chair's internet access
+
+The chair runs old Android with root `adb` open and no password. If that worries
+you, stop it reaching the internet while leaving it on your local network. This is
+also meant to stop a vendor update from removing the scripts or closing `adb`.
+
+On any router, look for per-device "block internet access", parental controls, or a
+firewall rule, and match the chair's MAC address. What you need:
+
+- Block traffic from the chair **to the internet** only. It still needs DHCP and
+  DNS from the router, and to reach Home Assistant if you use reporting.
+- Cover IPv6 as well as IPv4 if your network has it.
+- Restart the chair afterwards, while it is empty, so open connections are dropped.
+- Optionally give it a fixed IP address, since `install.sh` needs to find it.
+
+Expect over-the-air updates to stop, and the Osaki Home app too if it goes through
+the vendor's cloud. The chair's clock may drift; the scripts do not depend on it.
+Blocking the internet does not protect the chair from other devices on your own
+network. Putting it on a separate IoT network limits that.
+
+### OpenWrt example
+
+Replace the MAC address with your chair's, and set `src` to the firewall zone the
+chair is in (`lan` unless you made another one).
+
+```sh
+uci set firewall.block_chair_wan=rule
+uci set firewall.block_chair_wan.name='Block massage chair internet'
+uci set firewall.block_chair_wan.src='lan'
+uci set firewall.block_chair_wan.src_mac='78:BE:81:XX:XX:XX'
+uci set firewall.block_chair_wan.dest='wan'
+uci set firewall.block_chair_wan.proto='all'
+uci set firewall.block_chair_wan.target='REJECT'
+uci commit firewall
+service firewall restart
+```
+
+Optional fixed address (pick a free one in your network):
+
+```sh
+uci set dhcp.massage_chair=host
+uci set dhcp.massage_chair.name='massage-chair'
+uci set dhcp.massage_chair.mac='78:BE:81:XX:XX:XX'
+uci set dhcp.massage_chair.ip='192.168.1.50'
+uci commit dhcp
+service dnsmasq restart
+```
+
+To check, this should fail with "unreachable" while `adb` still connects:
+
+```sh
+adb connect CHAIR_IP:5555
+adb -s CHAIR_IP:5555 shell ping -c 3 1.1.1.1
+```
+
+To undo the block:
+
+```sh
+uci delete firewall.block_chair_wan
+uci commit firewall
+service firewall restart
+```
+
 ## If it does not work
 
 | Problem | Likely cause |
