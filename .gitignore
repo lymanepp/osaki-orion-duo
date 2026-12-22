@@ -1,0 +1,15 @@
+# Allow only our own files. Vendor binaries and logs stay out.
+*
+!.gitignore
+!README.md
+!install.sh
+!btauto.sh
+!decode_status.py
+!special_init.sh.orig
+!Osaki-Orion-Duo-4D-Technical-Reference.md
+!Osaki-Orion-Duo-Investigation-Walkthrough.md
+!btstatus.sh
+!ha-massage-chair.example.yaml
+!ha-massage-chair-automations.example.yaml
+!ha-massage-chair-extras.example.yaml
+!ha-massage-chair-phone.example.yaml

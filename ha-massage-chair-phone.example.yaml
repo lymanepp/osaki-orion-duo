@@ -1,0 +1,24 @@
+# Home Assistant package: which phone is connected to the chair's Bluetooth audio.
+# Needs the Companion app's "Bluetooth connection" sensor on each Android phone.
+# Set the chair's Bluetooth address (see the sensor's paired_devices attribute) and
+# replace Alex and Sam with your chair profile nicknames.
+#
+# To warn about a wrong profile, compare this sensor with
+# sensor.massage_chair_user in your start announcement, after waiting a few
+# seconds for the phone to reconnect.
+template:
+  - sensor:
+      - name: "Massage chair phone"
+        unique_id: osaki_chair_phone
+        state: >-
+          {% set chair = 'AA:BB:CC:DD:EE:FF' %}
+          {% set ns = namespace(who=[]) %}
+          {% for name in ['Alex', 'Sam'] %}
+            {% set devices = state_attr(
+                 'sensor.' ~ name | lower ~ '_phone_bluetooth_connection',
+                 'connected_paired_devices') or [] %}
+            {% if devices | select('search', chair) | list %}
+              {% set ns.who = ns.who + [name] %}
+            {% endif %}
+          {% endfor %}
+          {{ 'both' if ns.who | length > 1 else (ns.who | first if ns.who else 'none') }}

@@ -1,0 +1,32 @@
+# Fragments to paste into your own configuration. This file is not a package.
+
+# 1. Dashboard card.
+dashboard_card:
+  type: entities
+  title: Massage chair
+  entities:
+    - {entity: sensor.massage_chair_state, name: State}
+    - {entity: sensor.massage_chair_user, name: Profile}
+    - {entity: sensor.massage_chair_program, name: Program}
+    - {entity: sensor.massage_chair_ends_at, name: Ends}
+    - {entity: binary_sensor.massage_chair_bluetooth, name: Bluetooth}
+    - {entity: binary_sensor.massage_chair_reporting, name: Reporting}
+
+# 2. If Do Not Disturb mutes the room, forward spoken messages to a phone. Add
+#    this step to the end of the script that makes your announcements; it
+#    assumes that script has a "message" field.
+announcement_script_step:
+  - if:
+      - condition: state
+        entity_id: binary_sensor.massage_chair_in_use
+        state: "on"
+    then:
+      - action: notify.mobile_app_your_phone
+        continue_on_error: true
+        data:
+          title: While you're in the massage chair
+          message: "{{ message }}"
+
+# 3. If you use occupancy sensors, add binary_sensor.massage_chair_in_use as a
+#    "keeps the room occupied" input so sitting still does not time out. If an
+#    automation turns lights on from occupancy, block it while the chair is in use.

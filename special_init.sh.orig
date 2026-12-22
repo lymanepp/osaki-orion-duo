@@ -1,0 +1,4 @@
+#!/system/bin/sh
+setprop ro.model OG_6.95
+sleep 10
+settings put global ntp_server cn.pool.ntp.org

@@ -1,0 +1,49 @@
+# Home Assistant package: the chair's sensors.
+# Save as e.g. packages/massage_chair.yaml (no hyphens in the file name) and
+# replace webhook_id with your own long random value.
+template:
+  - triggers:
+      - trigger: webhook
+        webhook_id: CHANGE-ME-TO-A-LONG-RANDOM-ID
+        allowed_methods: [POST]
+        local_only: true
+    sensor:
+      - name: "Massage chair state"
+        unique_id: osaki_chair_state
+        state: "{{ trigger.json.state }}"
+      - name: "Massage chair user"
+        unique_id: osaki_chair_user
+        state: "{{ trigger.json.user }}"
+      - name: "Massage chair program"
+        unique_id: osaki_chair_program
+        state: "{{ trigger.json.program }}"
+      - name: "Massage chair time remaining"
+        unique_id: osaki_chair_time_remaining
+        unit_of_measurement: "min"
+        state: "{{ (trigger.json.remaining | int / 60) | round(0, 'ceil') | int }}"
+      - name: "Massage chair ends at"
+        unique_id: osaki_chair_ends_at
+        device_class: timestamp
+        state: >-
+          {{ (now() + timedelta(seconds=trigger.json.remaining | int)).replace(second=0, microsecond=0)
+             if trigger.json.state == 'on' and trigger.json.remaining | int > 0 else none }}
+    binary_sensor:
+      - name: "Massage chair Bluetooth"
+        unique_id: osaki_chair_bluetooth
+        state: "{{ trigger.json.bluetooth }}"
+      # Turns off if no report arrives for three minutes.
+      - name: "Massage chair reporting"
+        unique_id: osaki_chair_reporting
+        device_class: connectivity
+        state: "true"
+        auto_off: "00:03:00"
+
+  - binary_sensor:
+      # Always on or off, never unknown, because Smartify treats anything other
+      # than "off" in required_off_entities as a reason to block the light.
+      - name: "Massage chair in use"
+        unique_id: osaki_chair_in_use
+        device_class: occupancy
+        state: >-
+          {{ is_state('binary_sensor.massage_chair_reporting', 'on')
+             and states('sensor.massage_chair_state') in ['on', 'paused'] }}

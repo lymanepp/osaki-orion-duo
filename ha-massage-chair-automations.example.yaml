@@ -1,0 +1,170 @@
+# Optional Home Assistant automations. Needs ha-massage-chair.example.yaml.
+# Change these to your own entities, and delete any automation you do not want:
+#   light.bedroom, switch.tv_mute, notify.bedroom_echo_announce,
+#   switch.*_echo_do_not_disturb, binary_sensor.anyone_sleeping,
+#   notify.mobile_app_your_phone
+# 'Alex' and 'Sam' stand for chair profile nicknames that have a matching
+# binary_sensor.alex_home / binary_sensor.sam_home.
+automation:
+  - id: massage_chair_light_off
+    alias: "Massage chair: light off"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.massage_chair_in_use
+        from: "off"
+        to: "on"
+    actions:
+      - action: light.turn_off
+        target:
+          entity_id: light.bedroom
+
+  # Mute the TV for the massage, then restore its previous mute state.
+  - id: massage_chair_mute_tv
+    alias: "Massage chair: mute TV"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.massage_chair_in_use
+        from: "off"
+        to: "on"
+        id: started
+      - trigger: state
+        entity_id: binary_sensor.massage_chair_in_use
+        from: "on"
+        to: "off"
+        id: ended
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: started
+            sequence:
+              - action: scene.create
+                data:
+                  scene_id: massage_chair_tv_before
+                  snapshot_entities:
+                    - switch.tv_mute
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.tv_mute
+          - conditions:
+              - condition: trigger
+                id: ended
+            sequence:
+              - action: scene.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: scene.massage_chair_tv_before
+
+  # Announce the selected profile, then mute nearby Echos.
+  - id: massage_chair_announce_and_mute
+    alias: "Massage chair: announce user, then mute Echos"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.massage_chair_in_use
+        from: "off"
+        to: "on"
+        id: started
+      - trigger: state
+        entity_id: binary_sensor.massage_chair_in_use
+        from: "on"
+        to: "off"
+        id: ended
+      # The bedtime DND automation unmutes everything on waking; mute again.
+      - trigger: state
+        entity_id: binary_sensor.anyone_sleeping
+        to: "off"
+        for: "00:01:05"
+        id: woke
+    variables:
+      echos:
+        - switch.bedroom_echo_do_not_disturb
+        - switch.bathroom_echo_do_not_disturb
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: started
+            sequence:
+              - if:
+                  - condition: state
+                    entity_id: binary_sensor.anyone_sleeping
+                    state: "off"
+                then:
+                  - action: notify.send_message
+                    target:
+                      entity_id: notify.bedroom_echo_announce
+                    data:
+                      message: >-
+                        {% set user = states('sensor.massage_chair_user') %}
+                        {% set away = user in ['Alex', 'Sam']
+                           and is_state('binary_sensor.' ~ user | lower ~ '_home', 'off') %}
+                        {% if user in ['unknown', 'unavailable', ''] %}
+                          Massage chair started.
+                        {% elif user == 'Guest' %}
+                          Massage chair started in guest mode.
+                        {% elif away %}
+                          Massage chair started for {{ user }}, but {{ user }} is not
+                          home. Please check the profile.
+                        {% else %}
+                          Massage chair started for {{ user }}.
+                        {% endif %}
+                  # Give the announcement time to finish before muting.
+                  - delay: "00:00:10"
+              - action: switch.turn_on
+                target:
+                  entity_id: "{{ echos }}"
+          - conditions:
+              - condition: trigger
+                id: woke
+              - condition: state
+                entity_id: binary_sensor.massage_chair_in_use
+                state: "on"
+            sequence:
+              - action: switch.turn_on
+                target:
+                  entity_id: "{{ echos }}"
+          - conditions:
+              - condition: trigger
+                id: ended
+              - condition: state
+                entity_id: binary_sensor.anyone_sleeping
+                state: "off"
+            sequence:
+              - action: switch.turn_off
+                target:
+                  entity_id: "{{ echos }}"
+
+  - id: massage_chair_reporting_lost
+    alias: "Massage chair: reporting lost"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.massage_chair_reporting
+        to: ["off", "unknown", "unavailable"]
+        for: "00:10:00"
+    actions:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: Massage chair not reporting
+          message: >-
+            No report for 10 minutes. It may be unplugged or offline, or a
+            firmware update may have removed the scripts.
+
+  - id: massage_chair_bluetooth_left_on
+    alias: "Massage chair: Bluetooth left on"
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: >-
+          {{ is_state('binary_sensor.massage_chair_reporting', 'on')
+             and is_state('sensor.massage_chair_state', 'off')
+             and is_state('binary_sensor.massage_chair_bluetooth', 'on') }}
+        for: "00:02:00"
+    actions:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: Massage chair Bluetooth still on
+          message: The chair is off but Bluetooth is on. Check btauto.sh.
